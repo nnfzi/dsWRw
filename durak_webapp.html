@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Дурак - Карточная игра</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #0a3d2e 0%, #1a5c4a 50%, #0a3d2e 100%);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Фоновая текстура */
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: 
+                repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,.03) 10px, rgba(255,255,255,.03) 20px);
+            pointer-events: none;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== ЭКРАН ПОИСКА ===== */
+        .search-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .logo {
+            font-size: 4em;
+            margin-bottom: 10px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .search-screen h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .search-screen p {
+            opacity: 0.8;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .btn-primary {
+            padding: 18px 50px;
+            border: none;
+            border-radius: 15px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            color: #0a3d2e;
+            box-shadow: 0 8px 20px rgba(255, 215, 0, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn-primary:active::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.95);
+        }
+
+        .btn-secondary {
+            padding: 15px 40px;
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .searching-block {
+            margin-top: 30px;
+        }
+
+        .spinner {
+            width: 70px;
+            height: 70px;
+            border: 5px solid rgba(255, 255, 255, 0.2);
+            border-top-color: #ffd700;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .queue-info {
+            margin: 15px 0;
+            font-size: 1.1em;
+            color: #ffd700;
+        }
+
+        /* ===== ИГРОВОЙ ЭКРАН ===== */
+        .game-screen {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 10px;
+        }
+
+        /* Верхняя панель - противник */
+        .opponent-area {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .opponent-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .opponent-name {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .opponent-cards-count {
+            background: rgba(255, 215, 0, 0.2);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+
+        .opponent-hand {
+            display: flex;
+            justify-content: center;
+            gap: -15px;
+            margin-top: 10px;
+        }
+
+        .card-back {
+            width: 45px;
+            height: 65px;
+            background: linear-gradient(135deg, #8b0000 0%, #dc143c 100%);
+            border: 2px solid #ffd700;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8em;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            margin-left: -15px;
+            transition: transform 0.2s;
+        }
+
+        .card-back:first-child {
+            margin-left: 0;
+        }
+
+        /* Козырь и колода */
+        .trump-deck-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+
+        .trump-card-display {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 215, 0, 0.3);
+        }
+
+        .trump-symbol {
+            font-size: 2.5em;
+            margin-bottom: 5px;
+        }
+
+        .trump-label {
+            font-size: 0.8em;
+            opacity: 0.7;
+        }
+
+        .deck-info {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px 20px;
+            border-radius: 12px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .deck-count {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #ffd700;
+        }
+
+        .deck-label {
+            font-size: 0.8em;
+            opacity: 0.7;
+            margin-top: 5px;
+        }
+
+        /* Игровой стол */
+        .table-area {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 20px;
+            padding: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 10px;
+            min-height: 180px;
+            border: 2px dashed rgba(255, 215, 0, 0.2);
+            position: relative;
+        }
+
+        .table-empty {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0.3;
+            font-size: 0.9em;
+            text-align: center;
+        }
+
+        .card-pair {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            position: relative;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .card {
+            width: 60px;
+            height: 85px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .card:hover:not(.disabled) {
+            transform: translateY(-8px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .card.selected {
+            transform: translateY(-15px) scale(1.05);
+            border-color: #ffd700;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.6);
+            animation: glow 1.5s ease-in-out infinite;
+        }
+
+        @keyframes glow {
+            0%, 100% { box-shadow: 0 0 30px rgba(255, 215, 0, 0.6); }
+            50% { box-shadow: 0 0 40px rgba(255, 215, 0, 0.8); }
+        }
+
+        .card.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .card.placeholder {
+            background: rgba(255, 215, 0, 0.1);
+            border: 3px dashed #ffd700;
+            cursor: pointer;
+        }
+
+        .card.placeholder:hover {
+            background: rgba(255, 215, 0, 0.2);
+            border-color: #ffed4e;
+        }
+
+        .card.placeholder::after {
+            content: '?';
+            font-size: 2em;
+            color: #ffd700;
+            opacity: 0.5;
+        }
+
+        .card-rank {
+            font-size: 1.4em;
+            font-weight: bold;
+            line-height: 1;
+        }
+
+        .card-suit {
+            font-size: 1.8em;
+            line-height: 1;
+        }
+
+        .card.red {
+            color: #dc143c;
+        }
+
+        .card.black {
+            color: #000;
+        }
+
+        /* Панель действий */
+        .action-panel {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            padding: 12px;
+            margin-bottom: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .phase-info {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .phase-badge {
+            background: rgba(255, 215, 0, 0.2);
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .phase-badge.active {
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            color: #0a3d2e;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .action-btn {
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .action-btn.take {
+            background: linear-gradient(135deg, #dc143c 0%, #ff6347 100%);
+            color: white;
+        }
+
+        .action-btn.done {
+            background: linear-gradient(135deg, #32cd32 0%, #90ee90 100%);
+            color: white;
+        }
+
+        .action-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .action-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        /* Рука игрока */
+        .player-hand {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px;
+            overflow-x: auto;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            scrollbar-width: none;
+        }
+
+        .player-hand::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Экран победы */
+        .winner-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .winner-emoji {
+            font-size: 5em;
+            margin-bottom: 20px;
+            animation: bounce 1s ease-in-out;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            25% { transform: translateY(-30px); }
+            50% { transform: translateY(0); }
+            75% { transform: translateY(-15px); }
+        }
+
+        .winner-title {
+            font-size: 2.5em;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .winner-stats {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px;
+            text-align: center;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-row:last-child {
+            border-bottom: none;
+        }
+
+        .rating-change {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+
+        .rating-change.positive {
+            color: #32cd32;
+        }
+
+        .rating-change.negative {
+            color: #dc143c;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Уведомления */
+        .notification {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            z-index: 999;
+            animation: slideDown 0.3s ease-out;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translate(-50%, -100%);
+            }
+            to {
+                opacity: 1;
+                transform: translate(-50%, 0);
+            }
+        }
+
+        /* Загрузка */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 998;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            border-top-color: #ffd700;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- ЭКРАН ПОИСКА -->
+        <div class="search-screen" id="searchScreen">
+            <div class="logo">🃏</div>
+            <h1>Дурак</h1>
+            <p>Классическая карточная игра онлайн</p>
+            <button class="btn-primary" onclick="findGame()">
+                🎮 Найти игру
+            </button>
+            
+            <div class="searching-block hidden" id="searchingBlock">
+                <div class="spinner"></div>
+                <p>Ищем соперника...</p>
+                <div class="queue-info" id="queueInfo"></div>
+                <button class="btn-primary btn-secondary" onclick="cancelSearch()">
+                    Отмена
+                </button>
+            </div>
+        </div>
+
+        <!-- ИГРОВОЙ ЭКРАН -->
+        <div class="game-screen hidden" id="gameScreen">
+            <!-- Противник -->
+            <div class="opponent-area">
+                <div class="opponent-info">
+                    <div class="opponent-name" id="opponentName">Противник</div>
+                    <div class="opponent-cards-count">
+                        🃏 <span id="opponentCardCount">6</span>
+                    </div>
+                </div>
+                <div class="opponent-hand" id="opponentHand"></div>
+            </div>
+
+            <!-- Козырь и колода -->
+            <div class="trump-deck-area">
+                <div class="trump-card-display">
+                    <div class="trump-symbol" id="trumpSymbol">🂡</div>
+                    <div class="trump-label">Козырь</div>
+                </div>
+                <div class="deck-info">
+                    <div class="deck-count" id="deckCount">24</div>
+                    <div class="deck-label">карт в колоде</div>
+                </div>
+            </div>
+
+            <!-- Игровой стол -->
+            <div class="table-area" id="tableArea">
+                <div class="table-empty">Карты на столе появятся здесь</div>
+            </div>
+
+            <!-- Панель действий -->
+            <div class="action-panel">
+                <div class="phase-info">
+                    <div class="phase-badge" id="phaseBadge">Атака</div>
+                    <div class="phase-badge" id="turnBadge">Ваш ход</div>
+                </div>
+                <div class="action-buttons">
+                    <button class="action-btn take" id="takeBtn" onclick="takeCards()" disabled>
+                        ✋ Взять карты
+                    </button>
+                    <button class="action-btn done" id="doneBtn" onclick="endTurn()" disabled>
+                        ✅ Бито
+                    </button>
+                </div>
+            </div>
+
+            <!-- Рука игрока -->
+            <div class="player-hand" id="playerHand"></div>
+        </div>
+
+        <!-- ЭКРАН ПОБЕДЫ/ПОРАЖЕНИЯ -->
+        <div class="winner-screen hidden" id="winnerScreen">
+            <div class="winner-emoji" id="winnerEmoji">🎉</div>
+            <div class="winner-title" id="winnerTitle">Победа!</div>
+            <div class="winner-stats">
+                <div class="stat-row">
+                    <span>Результат</span>
+                    <span id="resultText">Победа</span>
+                </div>
+                <div class="rating-change" id="ratingChange">+25</div>
+            </div>
+            <button class="btn-primary" onclick="location.reload()">
+                🔄 Новая игра
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram Web App
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            tg.enableClosingConfirmation();
+        }
+
+        // Конфигурация
+        const CONFIG = {
+            API_URL: window.location.hostname === 'localhost' 
+                ? 'http://localhost:8080/api'
+                : 'https://your-backend-url.com/api', // ЗАМЕНИ НА СВОЙ СЕРВЕР!
+            POLL_INTERVAL: 1000,
+            SEARCH_POLL_INTERVAL: 2000
+        };
+
+        // Глобальные переменные
+        let userId = tg?.initDataUnsafe?.user?.id || Math.floor(Math.random() * 1000000);
+        let userName = tg?.initDataUnsafe?.user?.first_name || 'Player';
+        let gameState = null;
+        let selectedCard = null;
+        let updateInterval = null;
+        let searchInterval = null;
+
+        // Утилиты
+        function showNotification(message) {
+            const notif = document.createElement('div');
+            notif.className = 'notification';
+            notif.textContent = message;
+            document.body.appendChild(notif);
+            setTimeout(() => notif.remove(), 3000);
+        }
+
+        function showLoading() {
+            const overlay = document.createElement('div');
+            overlay.className = 'loading-overlay';
+            overlay.id = 'loadingOverlay';
+            overlay.innerHTML = '<div class="loading-spinner"></div>';
+            document.body.appendChild(overlay);
+        }
+
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) overlay.remove();
+        }
+
+        // API вызовы
+        async function apiCall(endpoint, data) {
+            try {
+                const response = await fetch(`${CONFIG.API_URL}${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                return await response.json();
+            } catch (error) {
+                console.error('API Error:', error);
+                showNotification('Ошибка соединения с сервером');
+                return null;
+            }
+        }
+
+        // Поиск игры
+        async function findGame() {
+            document.querySelector('.btn-primary').style.display = 'none';
+            document.getElementById('searchingBlock').classList.remove('hidden');
+
+            const data = await apiCall('/find_game', {
+                user_id: userId,
+                username: tg?.initDataUnsafe?.user?.username || '',
+                first_name: userName
+            });
+
+            if (!data) {
+                showNotification('Не удалось подключиться к серверу');
+                cancelSearch();
+                return;
+            }
+
+            if (data.status === 'game_started') {
+                startGame();
+            } else {
+                // Показываем позицию в очереди
+                document.getElementById('queueInfo').textContent = 
+                    `В очереди: ${data.queue_size || 1}`;
+                
+                // Продолжаем проверять статус
+                searchInterval = setInterval(checkGameStatus, CONFIG.SEARCH_POLL_INTERVAL);
+            }
+        }
+
+        async function checkGameStatus() {
+            const data = await apiCall('/get_state', { user_id: userId });
+
+            if (data && !data.error) {
+                clearInterval(searchInterval);
+                startGame();
+            }
+        }
+
+        async function cancelSearch() {
+            if (searchInterval) {
+                clearInterval(searchInterval);
+            }
+
+            await apiCall('/cancel', { user_id: userId });
+            location.reload();
+        }
+
+        // Начало игры
+        function startGame() {
+            document.getElementById('searchScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('hidden');
+            
+            showNotification('Игра началась!');
+            
+            updateInterval = setInterval(updateGameState, CONFIG.POLL_INTERVAL);
+            updateGameState();
+        }
+
+        // Обновление состояния игры
+        async function updateGameState() {
+            const data = await apiCall('/get_state', { user_id: userId });
+
+            if (!data || data.error) {
+                return;
+            }
+
+            gameState = data;
+            renderGame();
+
+            if (gameState.game_over) {
+                clearInterval(updateInterval);
+                setTimeout(showWinner, 1000);
+            }
+        }
+
+        // Отрисовка игры
+        function renderGame() {
+            if (!gameState) return;
+
+            // Карты противника
+            renderOpponentHand();
+            
+            // Козырь и колода
+            renderTrumpAndDeck();
+            
+            // Стол
+            renderTable();
+            
+            // Рука игрока
+            renderPlayerHand();
+            
+            // Кнопки и статус
+            updateUI();
+        }
+
+        function renderOpponentHand() {
+            const container = document.getElementById('opponentHand');
+            const count = gameState.opponent_hand_count;
+            
+            document.getElementById('opponentCardCount').textContent = count;
+            
+            container.innerHTML = '';
+            for (let i = 0; i < Math.min(count, 10); i++) {
+                const card = document.createElement('div');
+                card.className = 'card-back';
+                card.textContent = '🂠';
+                container.appendChild(card);
+            }
+        }
+
+        function renderTrumpAndDeck() {
+            if (gameState.trump_card) {
+                const symbol = `${gameState.trump_card.rank}${gameState.trump_card.suit}`;
+                document.getElementById('trumpSymbol').textContent = symbol;
+            }
+            
+            document.getElementById('deckCount').textContent = gameState.deck_count;
+        }
+
+        function renderTable() {
+            const container = document.getElementById('tableArea');
+            
+            if (!gameState.table || gameState.table.length === 0) {
+                container.innerHTML = '<div class="table-empty">Карты на столе появятся здесь</div>';
+                return;
+            }
+
+            container.innerHTML = '';
+
+            gameState.table.forEach((pair, index) => {
+                const pairDiv = document.createElement('div');
+                pairDiv.className = 'card-pair';
+
+                // Атакующая карта
+                if (pair[0]) {
+                    pairDiv.appendChild(createCard(pair[0]));
+                }
+
+                // Защищающая карта или плейсхолдер
+                if (pair[1]) {
+                    pairDiv.appendChild(createCard(pair[1]));
+                } else if (gameState.phase === 'defend' && !gameState.is_attacker && gameState.your_turn) {
+                    const placeholder = document.createElement('div');
+                    placeholder.className = 'card placeholder';
+                    placeholder.onclick = () => defendAtIndex(index);
+                    pairDiv.appendChild(placeholder);
+                }
+
+                container.appendChild(pairDiv);
+            });
+        }
+
+        function createCard(cardData, selectable = false) {
+            const card = document.createElement('div');
+            const isRed = cardData.suit === '♥' || cardData.suit === '♦';
+            card.className = `card ${isRed ? 'red' : 'black'}`;
+            
+            if (selectable) {
+                card.onclick = () => selectCard(cardData);
+                
+                if (selectedCard && 
+                    selectedCard.rank === cardData.rank && 
+                    selectedCard.suit === cardData.suit) {
+                    card.classList.add('selected');
+                }
+            }
+
+            card.innerHTML = `
+                <div class="card-rank">${cardData.rank}</div>
+                <div class="card-suit">${cardData.suit}</div>
+                <div class="card-rank">${cardData.rank}</div>
+            `;
+
+            return card;
+        }
+
+        function renderPlayerHand() {
+            const container = document.getElementById('playerHand');
+            container.innerHTML = '';
+
+            if (!gameState.your_hand) return;
+
+            gameState.your_hand.forEach(card => {
+                const cardEl = createCard(card, true);
+                container.appendChild(cardEl);
+            });
+        }
+
+        function updateUI() {
+            // Фаза игры
+            const phaseText = gameState.is_attacker ? 'Атака' : 'Защита';
+            const phaseBadge = document.getElementById('phaseBadge');
+            phaseBadge.textContent = phaseText;
+            phaseBadge
